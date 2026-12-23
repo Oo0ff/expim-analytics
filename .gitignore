@@ -1,0 +1,22 @@
+# Virtual environment
+.venv/
+venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local SQLite database
+data/*.db
+data/*.db-journal
+data/*.db-shm
+data/*.db-wal
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log

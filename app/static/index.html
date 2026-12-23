@@ -1,0 +1,2489 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EXPIM — Управленческая аналитика</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            canvas: '#F6F8FB',
+            ink: {
+              DEFAULT: '#0F172A',
+              secondary: '#475569',
+              muted: '#64748B',
+            },
+            brand: {
+              50: '#EEF2FF',
+              100: '#E0E7FF',
+              500: '#6366F1',
+              600: '#4F46E5',
+              700: '#4338CA',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+    }
+
+    html {
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background-color: #F6F8FB;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Subtle hairline ledger elevation instead of bloated shadows */
+    .surface-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 0.75rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+
+    /* Compact custom scrollbars for wide data tables */
+    .table-scroll::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: #F1F5F9;
+      border-radius: 999px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 999px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    /* Top loading progress shimmer */
+    @keyframes progressSlide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(300%); }
+    }
+    .loading-bar-inner {
+      width: 35%;
+      animation: progressSlide 1.1s ease-in-out infinite;
+    }
+
+    /* Toast entrance */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter {
+      animation: toastIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Modal entrance */
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-panel {
+      animation: modalIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .loading-bar-inner,
+      .toast-enter,
+      .modal-panel {
+        animation: none !important;
+      }
+      * {
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* Consistent keyboard focus ring */
+    .focus-ring:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #4F46E5;
+    }
+
+    /* Date input aesthetic alignment */
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      opacity: 0.55;
+      cursor: pointer;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator:hover {
+      opacity: 0.9;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-canvas text-ink">
+
+  <!-- Thin loading indicator along top edge -->
+  <div id="loadingBar" class="fixed top-0 left-0 right-0 h-0.5 bg-indigo-100 z-50 overflow-hidden hidden" aria-hidden="true">
+    <div class="loading-bar-inner h-full bg-brand-600 rounded-full"></div>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Geometric ledger mark -->
+        <div class="w-9 h-9 rounded-lg bg-brand-600 text-white flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 17V7a2 2 0 0 1 2-2h12" />
+            <path d="M8 14v3" />
+            <path d="M12 10v7" />
+            <path d="M16 7v10" />
+            <path d="M4 17h16" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-[17px] sm:text-lg font-semibold tracking-tight text-slate-900 truncate">
+            EXPIM · Управленческая аналитика
+          </h1>
+          <p class="text-xs sm:text-[13px] text-slate-500 truncate">
+            Товарный учёт FIFO · Ozon &amp; Wildberries
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center flex-wrap gap-2 shrink-0">
+        <button
+          id="openReceiptModalBtn"
+          type="button"
+          class="focus-ring inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 hover:border-slate-400 active:bg-slate-100 transition-colors cursor-pointer"
+        >
+          <svg class="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Поступление</span>
+        </button>
+
+        <button
+          id="openSaleModalBtn"
+          type="button"
+          class="focus-ring inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium text-white bg-brand-600 border border-brand-600 rounded-lg hover:bg-brand-700 active:bg-indigo-800 transition-colors cursor-pointer"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Продажа</span>
+        </button>
+
+        <span class="hidden sm:block h-5 w-px bg-slate-200 mx-0.5" aria-hidden="true"></span>
+
+        <button
+          id="openResetModalBtn"
+          type="button"
+          title="Сбросить базу к исходным тестовым данным"
+          class="focus-ring inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-slate-600 bg-white border border-transparent rounded-lg hover:text-rose-700 hover:bg-rose-50 hover:border-rose-200 transition-colors cursor-pointer"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+          <span class="hidden md:inline">Сбросить данные</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Filter Bar (sticky only on wide xl+ screens so it doesn't cover charts on compact viewports) -->
+  <section class="xl:sticky xl:top-0 z-30 bg-canvas/95 backdrop-blur-sm border-b border-slate-200/80" aria-label="Фильтры отчёта">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5">
+      <div class="flex flex-col xl:flex-row xl:items-end gap-2.5 xl:gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 flex-1 min-w-0">
+          <label class="flex flex-col gap-0.5">
+            <span class="text-[11px] font-medium text-slate-500 pl-0.5">Дата с</span>
+            <input
+              id="filterDateFrom"
+              type="date"
+              class="focus-ring h-9 px-2.5 text-[13px] bg-white border border-slate-200 rounded-lg text-slate-800 hover:border-slate-300 transition-colors tabular-nums"
+            />
+          </label>
+
+          <label class="flex flex-col gap-0.5">
+            <span class="text-[11px] font-medium text-slate-500 pl-0.5">Дата по</span>
+            <input
+              id="filterDateTo"
+              type="date"
+              class="focus-ring h-9 px-2.5 text-[13px] bg-white border border-slate-200 rounded-lg text-slate-800 hover:border-slate-300 transition-colors tabular-nums"
+            />
+          </label>
+
+          <label class="flex flex-col gap-0.5">
+            <span class="text-[11px] font-medium text-slate-500 pl-0.5">Площадка</span>
+            <select
+              id="filterMarketplace"
+              class="focus-ring h-9 px-2.5 text-[13px] bg-white border border-slate-200 rounded-lg text-slate-800 hover:border-slate-300 transition-colors cursor-pointer"
+            >
+              <option value="">Все площадки</option>
+              <option value="Ozon">Ozon</option>
+              <option value="WB">WB</option>
+            </select>
+          </label>
+
+          <label class="flex flex-col gap-0.5">
+            <span class="text-[11px] font-medium text-slate-500 pl-0.5">Товар</span>
+            <select
+              id="filterProduct"
+              class="focus-ring h-9 px-2.5 text-[13px] bg-white border border-slate-200 rounded-lg text-slate-800 hover:border-slate-300 transition-colors cursor-pointer"
+            >
+              <option value="">Все товары</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-start xl:justify-end gap-2 shrink-0">
+          <div id="activeFilterBadge" class="hidden items-center gap-1.5 text-xs text-brand-700 bg-brand-50 border border-brand-100 px-2.5 py-1.5 rounded-lg tabular-nums whitespace-nowrap">
+            <span class="w-1.5 h-1.5 rounded-full bg-brand-600"></span>
+            <span id="activeFilterCount">Фильтр активен</span>
+          </div>
+
+          <button
+            id="presetDecBtn"
+            type="button"
+            title="Поставить период 01.12.2025 — 07.12.2025"
+            class="focus-ring h-9 px-3 text-[13px] font-medium text-brand-700 bg-brand-50 border border-brand-200/80 rounded-lg hover:bg-brand-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            Декабрь (тест)
+          </button>
+
+          <button
+            id="resetFiltersBtn"
+            type="button"
+            class="focus-ring h-9 px-3 text-[13px] font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default whitespace-nowrap shrink-0"
+            disabled
+          >
+            Сбросить фильтры
+          </button>
+        </div>
+      </div>
+
+      <div id="dateRangeWarning" class="hidden mt-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
+        Начальная дата позже конечной — продажи за период не попадут в отчёт, остатки показаны на дату «по».
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
+
+    <!-- Error banner (API unreachable / server error) -->
+    <div id="errorBanner" class="hidden surface-card border-rose-200 bg-rose-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3" role="alert">
+      <div class="flex items-start gap-2.5">
+        <svg class="w-5 h-5 text-rose-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 8v4m0 4h.01" />
+        </svg>
+        <div>
+          <p class="text-sm font-medium text-rose-900">Не удалось загрузить данные дашборда</p>
+          <p id="errorBannerDetail" class="text-xs text-rose-700 mt-0.5"></p>
+        </div>
+      </div>
+      <button
+        id="retryLoadBtn"
+        type="button"
+        class="focus-ring px-3 py-1.5 text-xs font-medium text-rose-800 bg-white border border-rose-300 rounded-lg hover:bg-rose-100 transition-colors cursor-pointer shrink-0"
+      >
+        Повторить
+      </button>
+    </div>
+
+    <!-- KPI Ledger Strip (5 cohesive metrics, Net Profit as focal anchor) -->
+    <section aria-label="Ключевые показатели" class="surface-card overflow-hidden">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-px bg-slate-200">
+        <!-- 1. Net Profit (Focal Anchor) -->
+        <article id="kpiProfitCard" class="min-w-0 p-4 sm:p-5 bg-slate-50 border-t-[3px] border-t-emerald-500 sm:col-span-2 lg:col-span-1 flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-[13px] font-medium text-slate-600">Чистая прибыль</h2>
+            <span id="kpiMarginBadge" class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold tabular-nums whitespace-nowrap bg-slate-100 text-slate-600">
+              —
+            </span>
+          </div>
+          <div>
+            <div id="kpiProfitValue" class="text-[26px] leading-tight font-semibold tracking-tight tabular-nums text-slate-900 whitespace-nowrap">
+              —
+            </div>
+            <p id="kpiProfitHint" class="text-xs text-slate-500 mt-1">
+              Маржинальность к выручке
+            </p>
+          </div>
+        </article>
+
+        <!-- 2. Revenue -->
+        <article class="min-w-0 p-4 sm:p-5 bg-white flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-[13px] font-medium text-slate-600">Выручка</h2>
+            <svg class="w-4 h-4 text-brand-600/80 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 17l6-6 4 4 8-8" />
+              <path d="M14 7h7v7" />
+            </svg>
+          </div>
+          <div>
+            <div id="kpiRevenueValue" class="text-2xl leading-tight font-semibold tracking-tight tabular-nums text-slate-900 whitespace-nowrap">
+              —
+            </div>
+            <p id="kpiRevenueSub" class="text-xs text-slate-500 mt-1 tabular-nums">
+              —
+            </p>
+          </div>
+        </article>
+
+        <!-- 3. COGS (FIFO) -->
+        <article class="min-w-0 p-4 sm:p-5 bg-white flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-[13px] font-medium text-slate-600">Себестоимость (FIFO)</h2>
+            <svg class="w-4 h-4 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 8l-9-5-9 5 9 5 9-5z" />
+              <path d="M3 13l9 5 9-5" />
+            </svg>
+          </div>
+          <div>
+            <div id="kpiCogsValue" class="text-2xl leading-tight font-semibold tracking-tight tabular-nums text-slate-900 whitespace-nowrap">
+              —
+            </div>
+            <p id="kpiCogsSub" class="text-xs text-slate-500 mt-1 tabular-nums">
+              —
+            </p>
+          </div>
+        </article>
+
+        <!-- 4. Marketplace Expenses -->
+        <article class="min-w-0 p-4 sm:p-5 bg-white flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-[13px] font-medium text-slate-600">Расходы маркетплейсов</h2>
+            <svg class="w-4 h-4 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20.59 13.41 11 3H4v7l9.59 9.59a2 2 0 0 0 2.82 0l4.18-4.18a2 2 0 0 0 0-2.82z" />
+              <circle cx="7.5" cy="7.5" r="1" />
+            </svg>
+          </div>
+          <div>
+            <div id="kpiExpensesValue" class="text-2xl leading-tight font-semibold tracking-tight tabular-nums text-slate-900 whitespace-nowrap">
+              —
+            </div>
+            <p id="kpiExpensesSub" class="text-xs text-slate-500 mt-1 tabular-nums leading-relaxed">
+              —
+            </p>
+          </div>
+        </article>
+
+        <!-- 5. Inventory Value -->
+        <article class="min-w-0 p-4 sm:p-5 bg-white flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-[13px] font-medium text-slate-600">Деньги в остатках</h2>
+            <svg class="w-4 h-4 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 7h-7L10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z" />
+            </svg>
+          </div>
+          <div>
+            <div id="kpiInventoryValue" class="text-2xl leading-tight font-semibold tracking-tight tabular-nums text-slate-900 whitespace-nowrap">
+              —
+            </div>
+            <p id="kpiInventorySub" class="text-xs text-slate-500 mt-1 tabular-nums">
+              —
+            </p>
+            <p id="kpiInventoryMpNote" class="hidden text-[11px] text-slate-400 mt-0.5">
+              Весь склад · без разреза по МП
+            </p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Charts Section (2 columns on desktop) -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5" aria-label="Визуальная аналитика">
+      <!-- Bar Chart: Comparison by Product -->
+      <div class="surface-card p-5 min-w-0 flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 mb-4">
+          <div>
+            <h2 class="text-[15px] font-semibold text-slate-900">Сравнение по товарам</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Выручка, себестоимость FIFO, расходы и чистая прибыль</p>
+          </div>
+          <div id="productChartLegend" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 mt-1 sm:mt-0">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-brand-600"></span>Выручка</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-slate-500"></span>FIFO</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span>Расходы</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-600"></span>Прибыль</span>
+          </div>
+        </div>
+
+        <div id="productChartWrap" class="relative h-[265px] w-full min-w-0 flex-1">
+          <canvas id="productChart" aria-label="Столбчатая диаграмма сравнения по товарам"></canvas>
+        </div>
+
+        <div id="productChartEmpty" class="hidden h-[265px] flex-col items-center justify-center text-center px-4 rounded-lg bg-slate-50 border border-dashed border-slate-200">
+          <p class="text-sm font-medium text-slate-700">Нет данных для графика по товарам</p>
+          <p class="text-xs text-slate-500 mt-1 max-w-xs">Измените фильтры периода или добавьте продажу, чтобы увидеть сравнение показателей.</p>
+        </div>
+      </div>
+
+      <!-- Doughnut Chart: Expense Structure -->
+      <div class="surface-card p-5 min-w-0 flex flex-col">
+        <div class="mb-4">
+          <h2 class="text-[15px] font-semibold text-slate-900">Структура расходов</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Распределение удержаний маркетплейсов и продвижения</p>
+        </div>
+
+        <div id="expenseChartWrap" class="flex-1 min-w-0 flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-5">
+          <div class="relative w-[200px] h-[200px] shrink-0 mx-auto">
+            <canvas id="expenseChart" aria-label="Кольцевая диаграмма структуры расходов"></canvas>
+            <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+              <span class="text-[11px] text-slate-500">Итого расходов</span>
+              <span id="expenseChartCenter" class="text-[15px] font-semibold text-slate-900 tabular-nums mt-0.5">—</span>
+            </div>
+          </div>
+
+          <div id="expenseLegendList" class="w-full flex-1 space-y-2.5">
+            <!-- Filled dynamically -->
+          </div>
+        </div>
+
+        <div id="expenseChartEmpty" class="hidden h-[240px] flex-col items-center justify-center text-center px-4 rounded-lg bg-slate-50 border border-dashed border-slate-200">
+          <p class="text-sm font-medium text-slate-700">Расходов за период нет</p>
+          <p class="text-xs text-slate-500 mt-1 max-w-xs">Здесь появится разбивка по комиссии, логистике и рекламе, когда в периоде будут продажи с расходами.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Breakdown Analytics Tables (2 cards side by side) -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-5" aria-label="Аналитика по разрезам">
+      <!-- By Product -->
+      <div class="surface-card xl:col-span-7 min-w-0 overflow-hidden flex flex-col">
+        <div class="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 flex items-baseline justify-between gap-3">
+          <div>
+            <h2 class="text-[15px] font-semibold text-slate-900">Эффективность по товарам</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Сводка продаж, прибыли и текущих остатков на складе</p>
+          </div>
+          <span id="byProductCount" class="text-xs text-slate-500 tabular-nums whitespace-nowrap shrink-0"></span>
+        </div>
+
+        <div class="table-scroll overflow-x-auto flex-1">
+          <table class="w-full text-[13px] border-collapse">
+            <thead>
+              <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-500 text-left">
+                <th class="py-2.5 px-3 xl:px-4 font-medium whitespace-nowrap">Товар</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Продано</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Выручка</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">FIFO</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Расходы</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Прибыль</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Маржа</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Остаток</th>
+              </tr>
+            </thead>
+            <tbody id="byProductTableBody" class="divide-y divide-slate-100">
+              <!-- Filled dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- By Marketplace -->
+      <div class="surface-card xl:col-span-5 min-w-0 overflow-hidden flex flex-col">
+        <div class="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 flex items-baseline justify-between gap-3">
+          <div>
+            <h2 class="text-[15px] font-semibold text-slate-900">Площадки (Ozon vs WB)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Сравнение выручки, расходов и рентабельности каналов</p>
+          </div>
+          <span id="byMarketplaceCount" class="text-xs text-slate-500 tabular-nums whitespace-nowrap shrink-0"></span>
+        </div>
+
+        <div class="table-scroll overflow-x-auto flex-1">
+          <table class="w-full text-[13px] border-collapse">
+            <thead>
+              <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-500 text-left">
+                <th class="py-2.5 px-3 xl:px-4 font-medium whitespace-nowrap">Площадка</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Продаж</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Выручка</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Расходы</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Прибыль</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Маржа</th>
+              </tr>
+            </thead>
+            <tbody id="byMarketplaceTableBody" class="divide-y divide-slate-100">
+              <!-- Filled dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Operations & Transparent FIFO Drill-Down -->
+    <section class="surface-card min-w-0 overflow-hidden" aria-label="Операции и детализация расчётов">
+      <!-- Tabs header -->
+      <div class="px-4 sm:px-5 pt-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" aria-label="Разделы операций" class="flex flex-wrap items-center gap-1">
+          <button
+            id="tabSalesBtn"
+            role="tab"
+            type="button"
+            aria-selected="true"
+            aria-controls="tabSalesPanel"
+            data-tab="sales"
+            class="focus-ring relative px-3.5 py-2.5 text-[13px] sm:text-sm font-medium whitespace-nowrap shrink-0 text-brand-700 border-b-2 border-brand-600 transition-colors cursor-pointer"
+          >
+            <span>Продажи и расчёт FIFO</span>
+            <span id="salesTabCount" class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium tabular-nums bg-brand-50 text-brand-700">0</span>
+          </button>
+
+          <button
+            id="tabReceiptsBtn"
+            role="tab"
+            type="button"
+            aria-selected="false"
+            aria-controls="tabReceiptsPanel"
+            data-tab="receipts"
+            class="focus-ring relative px-3.5 py-2.5 text-[13px] sm:text-sm font-medium whitespace-nowrap shrink-0 text-slate-600 border-b-2 border-transparent hover:text-slate-900 transition-colors cursor-pointer"
+          >
+            <span>Поступления и остатки партий</span>
+            <span id="receiptsTabCount" class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium tabular-nums bg-slate-100 text-slate-600">0</span>
+          </button>
+        </div>
+
+        <!-- Contextual right-side toolbar inside operations card -->
+        <div id="salesTabTools" class="pb-2.5 flex items-center gap-2 text-xs text-slate-500">
+          <span>Нажмите на строку продажи, чтобы раскрыть формулу и списанные партии</span>
+        </div>
+
+        <div id="receiptsTabTools" class="hidden pb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <span id="activeBatchesSummary" class="text-xs text-slate-500 tabular-nums whitespace-nowrap"></span>
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer select-none sm:pl-2.5 sm:border-l sm:border-slate-200 whitespace-nowrap">
+            <input id="onlyActiveBatchesToggle" type="checkbox" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
+            <span>Только с остатком</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Tab 1: Sales & FIFO Drill-Down -->
+      <div id="tabSalesPanel" role="tabpanel" aria-labelledby="tabSalesBtn">
+        <div class="table-scroll overflow-x-auto">
+          <table class="w-full text-[13px] border-collapse">
+            <thead>
+              <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-500 text-left">
+                <th class="py-2.5 px-3 xl:px-4 font-medium whitespace-nowrap">Дата</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium whitespace-nowrap">Площадка</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium whitespace-nowrap">Товар</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Кол-во</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Цена</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Выручка</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">FIFO</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Расходы</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Прибыль</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Маржа</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Расчёт</th>
+              </tr>
+            </thead>
+            <tbody id="salesTableBody" class="divide-y divide-slate-100">
+              <!-- Filled dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 2: Receipts & Batch Remaining Balances -->
+      <div id="tabReceiptsPanel" role="tabpanel" aria-labelledby="tabReceiptsBtn" class="hidden">
+        <div class="table-scroll overflow-x-auto">
+          <table class="w-full text-[13px] border-collapse">
+            <thead>
+              <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-500 text-left">
+                <th class="py-2.5 px-3 xl:px-4 font-medium whitespace-nowrap">Партия</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium whitespace-nowrap">Дата</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium whitespace-nowrap">Товар</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Закуплено</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Цена закупки</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Сумма закупки</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium whitespace-nowrap min-w-[220px]">Остаток по партии</th>
+                <th class="py-2.5 px-3 xl:px-4 font-medium text-right whitespace-nowrap">Стоимость остатка</th>
+              </tr>
+            </thead>
+            <tbody id="receiptsTableBody" class="divide-y divide-slate-100">
+              <!-- Filled dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer status note -->
+    <footer class="pt-1 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-400">
+      <p>Расчёт себестоимости выполняется детерминированным методом FIFO с учётом хронологии поступлений.</p>
+      <p id="lastUpdatedText" class="tabular-nums"></p>
+    </footer>
+  </main>
+
+  <!-- Modal: New Receipt -->
+  <div id="receiptModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="receiptModalTitle">
+    <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px]" data-close-modal="receiptModal"></div>
+    <div class="modal-panel relative w-full max-w-md bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+        <div>
+          <h3 id="receiptModalTitle" class="text-base font-semibold text-slate-900">Новое поступление</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Добавит новую партию в очередь списания FIFO</p>
+        </div>
+        <button type="button" data-close-modal="receiptModal" class="focus-ring p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" aria-label="Закрыть">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <form id="receiptForm" class="p-5 space-y-4" novalidate>
+        <div id="receiptError" class="hidden rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[13px] text-rose-800" role="alert"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <label class="flex flex-col gap-1">
+            <span class="text-xs font-medium text-slate-700">Дата поступления</span>
+            <input
+              id="receiptDate"
+              name="date"
+              type="date"
+              value="2025-12-08"
+              required
+              class="focus-ring h-9 px-3 text-[13px] border border-slate-300 rounded-lg tabular-nums text-slate-900"
+            />
+          </label>
+
+          <label class="flex flex-col gap-1">
+            <span class="text-xs font-medium text-slate-700">Товар</span>
+            <select
+              id="receiptProduct"
+              name="product_id"
+              required
+              class="focus-ring h-9 px-2.5 text-[13px] border border-slate-300 rounded-lg text-slate-900 bg-white cursor-pointer"
+            ></select>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <label class="flex flex-col gap-1">
+            <span class="text-xs font-medium text-slate-700">Количество, шт</span>
+            <input
+              id="receiptQty"
+              name="qty"
+              type="number"
+              min="1"
+              step="1"
+              value="1"
+              required
+              placeholder="5"
+              class="focus-ring h-9 px-3 text-[13px] border border-slate-300 rounded-lg tabular-nums text-slate-900"
+            />
+          </label>
+
+          <label class="flex flex-col gap-1">
+            <span class="text-xs font-medium text-slate-700">Цена закупки, ₽/шт</span>
+            <input
+              id="receiptUnitCost"
+              name="unit_cost"
+              type="number"
+              min="0"
+              step="0.01"
+              required
+              placeholder="950"
+              class="focus-ring h-9 px-3 text-[13px] border border-slate-300 rounded-lg tabular-nums text-slate-900"
+            />
+          </label>
+        </div>
+
+        <div class="rounded-lg bg-slate-50 border border-slate-200 px-3.5 py-2.5 flex items-center justify-between text-[13px]">
+          <span class="text-slate-600">Сумма партии</span>
+          <span id="receiptPreviewTotal" class="font-semibold text-slate-900 tabular-nums">0,00 ₽</span>
+        </div>
+
+        <div class="pt-1 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            data-close-modal="receiptModal"
+            class="focus-ring h-9 px-3.5 text-[13px] font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+          >
+            Отмена
+          </button>
+          <button
+            id="receiptSubmitBtn"
+            type="submit"
+            class="focus-ring h-9 px-4 text-[13px] font-medium text-white bg-brand-600 rounded-lg hover:bg-brand-700 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+          >
+            Добавить поступление
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: New Sale -->
+  <div id="saleModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="saleModalTitle">
+    <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px]" data-close-modal="saleModal"></div>
+    <div class="modal-panel relative w-full max-w-lg bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+        <div>
+          <h3 id="saleModalTitle" class="text-base font-semibold text-slate-900">Новая продажа</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Себестоимость FIFO спишется автоматически на дату продажи</p>
+        </div>
+        <button type="button" data-close-modal="saleModal" class="focus-ring p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" aria-label="Закрыть">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <form id="saleForm" class="p-5 space-y-4 overflow-y-auto" novalidate>
+        <div id="saleError" class="hidden rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[13px] text-rose-800" role="alert"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <label class="flex flex-col gap-1">
+            <span class="text-xs font-medium text-slate-700">Дата продажи</span>
+            <input
+              id="saleDate"
+              name="date"
+              type="date"
+              value="2025-12-08"
+              required
+              class="focus-ring h-9 px-3 text-[13px] border border-slate-300 rounded-lg tabular-nums text-slate-900"
+            />
+          </label>
+
+          <label class="flex flex-col gap-1">
+            <span class="text-xs font-medium text-slate-700">Площадка</span>
+            <select
+              id="saleMarketplace"
+              name="marketplace"
+              required
+              class="focus-ring h-9 px-2.5 text-[13px] border border-slate-300 rounded-lg text-slate-900 bg-white cursor-pointer"
+            >
+              <option value="Ozon">Ozon</option>
+              <option value="WB">WB</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="flex flex-col gap-1">
+          <span class="text-xs font-medium text-slate-700">Товар</span>
+          <select
+            id="saleProduct"
+            name="product_id"
+            required
+            class="focus-ring h-9 px-2.5 text-[13px] border border-slate-300 rounded-lg text-slate-900 bg-white cursor-pointer"
+          ></select>
+        </label>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <label class="flex flex-col gap-1">
+            <span class="text-xs font-medium text-slate-700">Количество, шт</span>
+            <input
+              id="saleQty"
+              name="qty"
+              type="number"
+              min="1"
+              step="1"
+              value="1"
+              required
+              placeholder="1"
+              class="focus-ring h-9 px-3 text-[13px] border border-slate-300 rounded-lg tabular-nums text-slate-900"
+            />
+          </label>
+
+          <label class="flex flex-col gap-1">
+            <span class="text-xs font-medium text-slate-700">Цена за единицу, ₽</span>
+            <input
+              id="saleUnitPrice"
+              name="unit_price"
+              type="number"
+              min="0"
+              step="0.01"
+              required
+              placeholder="1600"
+              class="focus-ring h-9 px-3 text-[13px] border border-slate-300 rounded-lg tabular-nums text-slate-900"
+            />
+          </label>
+        </div>
+
+        <div class="pt-1 border-t border-slate-100">
+          <p class="text-xs font-medium text-slate-600 mb-2.5">Расходы по продаже, ₽</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label class="flex flex-col gap-1">
+              <span class="text-[11px] text-slate-500">Комиссия</span>
+              <input
+                id="saleCommission"
+                name="commission"
+                type="number"
+                min="0"
+                step="0.01"
+                value="0"
+                class="focus-ring h-9 px-3 text-[13px] border border-slate-300 rounded-lg tabular-nums text-slate-900"
+              />
+            </label>
+
+            <label class="flex flex-col gap-1">
+              <span class="text-[11px] text-slate-500">Логистика</span>
+              <input
+                id="saleLogistics"
+                name="logistics"
+                type="number"
+                min="0"
+                step="0.01"
+                value="0"
+                class="focus-ring h-9 px-3 text-[13px] border border-slate-300 rounded-lg tabular-nums text-slate-900"
+              />
+            </label>
+
+            <label class="flex flex-col gap-1">
+              <span class="text-[11px] text-slate-500">Реклама</span>
+              <input
+                id="saleAds"
+                name="ads"
+                type="number"
+                min="0"
+                step="0.01"
+                value="0"
+                class="focus-ring h-9 px-3 text-[13px] border border-slate-300 rounded-lg tabular-nums text-slate-900"
+              />
+            </label>
+          </div>
+        </div>
+
+        <!-- Compact live pre-FIFO summary -->
+        <div class="rounded-lg bg-slate-50 border border-slate-200 px-3.5 py-2.5 grid grid-cols-3 gap-2 text-xs">
+          <div>
+            <div class="text-slate-500">Выручка</div>
+            <div id="salePreviewRevenue" class="font-semibold text-slate-900 tabular-nums mt-0.5">0,00 ₽</div>
+          </div>
+          <div>
+            <div class="text-slate-500">Расходы</div>
+            <div id="salePreviewExpenses" class="font-semibold text-slate-900 tabular-nums mt-0.5">0,00 ₽</div>
+          </div>
+          <div class="text-right">
+            <div class="text-slate-500">До вычета FIFO</div>
+            <div id="salePreviewGross" class="font-semibold text-slate-900 tabular-nums mt-0.5">0,00 ₽</div>
+          </div>
+        </div>
+
+        <div class="pt-1 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            data-close-modal="saleModal"
+            class="focus-ring h-9 px-3.5 text-[13px] font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+          >
+            Отмена
+          </button>
+          <button
+            id="saleSubmitBtn"
+            type="submit"
+            class="focus-ring h-9 px-4 text-[13px] font-medium text-white bg-brand-600 rounded-lg hover:bg-brand-700 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+          >
+            Добавить продажу
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Reset Confirmation (custom inline modal) -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+    <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px]" data-close-modal="resetModal"></div>
+    <div class="modal-panel relative w-full max-w-sm bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden">
+      <div class="p-5">
+        <div class="w-10 h-10 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center mb-3" aria-hidden="true">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </div>
+        <h3 id="resetModalTitle" class="text-base font-semibold text-slate-900">Сбросить данные?</h3>
+        <p class="text-[13px] text-slate-600 mt-1.5 leading-relaxed">
+          Все добавленные вручную поступления и продажи будут удалены. База вернётся к исходному тестовому набору за 1–7 декабря 2025 года.
+        </p>
+
+        <div id="resetError" class="hidden mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800" role="alert"></div>
+
+        <div class="mt-5 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            data-close-modal="resetModal"
+            class="focus-ring h-9 px-3.5 text-[13px] font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+          >
+            Отмена
+          </button>
+          <button
+            id="confirmResetBtn"
+            type="button"
+            class="focus-ring h-9 px-4 text-[13px] font-medium text-white bg-rose-600 rounded-lg hover:bg-rose-700 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+          >
+            Сбросить данные
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // Formatters & Safety Helpers
+      // ============================================================
+      const moneyExactFmt = new Intl.NumberFormat('ru-RU', {
+        style: 'currency',
+        currency: 'RUB',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+
+      const moneyWholeFmt = new Intl.NumberFormat('ru-RU', {
+        style: 'currency',
+        currency: 'RUB',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      });
+
+      const pctFmt = new Intl.NumberFormat('ru-RU', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+
+      const pctShortFmt = new Intl.NumberFormat('ru-RU', {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      });
+
+      const intFmt = new Intl.NumberFormat('ru-RU', {
+        maximumFractionDigits: 0,
+      });
+
+      function safeNum(value, fallback = 0) {
+        const num = Number(value);
+        return Number.isFinite(num) ? num : fallback;
+      }
+
+      function formatMoney(value) {
+        const num = safeNum(value, 0);
+        return moneyExactFmt.format(Math.abs(num) < 0.0001 ? 0 : num);
+      }
+
+      function formatMoneyCompact(value) {
+        const raw = safeNum(value, 0);
+        const num = Math.abs(raw) < 0.0001 ? 0 : raw;
+        if (Math.abs(num - Math.round(num)) < 0.005) {
+          return moneyWholeFmt.format(num);
+        }
+        return moneyExactFmt.format(num);
+      }
+
+      function formatPct(value, { allowNull = true, short = false } = {}) {
+        if (value === null || value === undefined || !Number.isFinite(Number(value))) {
+          return allowNull ? '—' : '0,00%';
+        }
+        const formatter = short ? pctShortFmt : pctFmt;
+        return `${formatter.format(Number(value))}%`;
+      }
+
+      function formatQty(value) {
+        return `${intFmt.format(safeNum(value, 0))} шт`;
+      }
+
+      function formatDateRu(isoDate) {
+        if (!isoDate || typeof isoDate !== 'string') return '—';
+        const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
+        if (!match) return escapeHtml(isoDate);
+        return `${match[3]}.${match[2]}.${match[1]}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function parseApiError(payload, fallbackMessage) {
+        if (!payload) return fallbackMessage;
+        if (typeof payload.detail === 'string' && payload.detail.trim()) {
+          return payload.detail.trim();
+        }
+        if (Array.isArray(payload.detail) && payload.detail.length > 0) {
+          const messages = payload.detail
+            .map((item) => {
+              if (typeof item === 'string') return item;
+              if (item && typeof item.msg === 'string') {
+                const loc = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : '';
+                return loc ? `${loc}: ${item.msg}` : item.msg;
+              }
+              return null;
+            })
+            .filter(Boolean);
+          if (messages.length > 0) return messages.join('; ');
+        }
+        return fallbackMessage;
+      }
+
+      function getMarginStyle(marginPct, profit, hasRevenue = true) {
+        const p = safeNum(profit, 0);
+        if (!hasRevenue || marginPct === null || marginPct === undefined || !Number.isFinite(Number(marginPct))) {
+          if (p < 0) {
+            return {
+              badgeClass: 'bg-rose-50 text-rose-700 border border-rose-200',
+              textClass: 'text-rose-700',
+              topBorderClass: 'border-t-rose-500',
+            };
+          }
+          return {
+            badgeClass: 'bg-slate-100 text-slate-500',
+            textClass: 'text-slate-500',
+            topBorderClass: 'border-t-slate-300',
+          };
+        }
+        const m = Number(marginPct);
+        if (p < 0 || m < 0) {
+          return {
+            badgeClass: 'bg-rose-50 text-rose-700 border border-rose-200',
+            textClass: 'text-rose-700',
+            topBorderClass: 'border-t-rose-500',
+          };
+        }
+        if (m > 20) {
+          return {
+            badgeClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+            textClass: 'text-emerald-700',
+            topBorderClass: 'border-t-emerald-500',
+          };
+        }
+        return {
+          badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200',
+          textClass: 'text-amber-700',
+          topBorderClass: 'border-t-amber-500',
+        };
+      }
+
+      function renderMarketplaceBadge(marketplace) {
+        const mp = String(marketplace || '');
+        if (mp === 'Ozon') {
+          return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">Ozon</span>`;
+        }
+        if (mp === 'WB') {
+          return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-violet-50 text-violet-700 border border-violet-200">WB</span>`;
+        }
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(mp || '—')}</span>`;
+      }
+
+      // ============================================================
+      // Application State
+      // ============================================================
+      const state = {
+        products: [],
+        dashboard: null,
+        filters: {
+          date_from: '',
+          date_to: '',
+          marketplace: '',
+          product_id: '',
+        },
+        activeTab: 'sales',
+        onlyActiveBatches: false,
+        expandedSaleIds: new Set(),
+        charts: {
+          products: null,
+          expenses: null,
+        },
+        pendingRequests: 0,
+        fetchSeq: 0,
+      };
+
+      // ============================================================
+      // DOM Cache
+      // ============================================================
+      const els = {
+        loadingBar: document.getElementById('loadingBar'),
+        errorBanner: document.getElementById('errorBanner'),
+        errorBannerDetail: document.getElementById('errorBannerDetail'),
+        retryLoadBtn: document.getElementById('retryLoadBtn'),
+
+        filterDateFrom: document.getElementById('filterDateFrom'),
+        filterDateTo: document.getElementById('filterDateTo'),
+        filterMarketplace: document.getElementById('filterMarketplace'),
+        filterProduct: document.getElementById('filterProduct'),
+        presetDecBtn: document.getElementById('presetDecBtn'),
+        resetFiltersBtn: document.getElementById('resetFiltersBtn'),
+        activeFilterBadge: document.getElementById('activeFilterBadge'),
+        activeFilterCount: document.getElementById('activeFilterCount'),
+        dateRangeWarning: document.getElementById('dateRangeWarning'),
+
+        kpiProfitCard: document.getElementById('kpiProfitCard'),
+        kpiProfitValue: document.getElementById('kpiProfitValue'),
+        kpiMarginBadge: document.getElementById('kpiMarginBadge'),
+        kpiProfitHint: document.getElementById('kpiProfitHint'),
+        kpiRevenueValue: document.getElementById('kpiRevenueValue'),
+        kpiRevenueSub: document.getElementById('kpiRevenueSub'),
+        kpiCogsValue: document.getElementById('kpiCogsValue'),
+        kpiCogsSub: document.getElementById('kpiCogsSub'),
+        kpiExpensesValue: document.getElementById('kpiExpensesValue'),
+        kpiExpensesSub: document.getElementById('kpiExpensesSub'),
+        kpiInventoryValue: document.getElementById('kpiInventoryValue'),
+        kpiInventorySub: document.getElementById('kpiInventorySub'),
+        kpiInventoryMpNote: document.getElementById('kpiInventoryMpNote'),
+
+        productChartWrap: document.getElementById('productChartWrap'),
+        productChart: document.getElementById('productChart'),
+        productChartEmpty: document.getElementById('productChartEmpty'),
+        productChartLegend: document.getElementById('productChartLegend'),
+
+        expenseChartWrap: document.getElementById('expenseChartWrap'),
+        expenseChart: document.getElementById('expenseChart'),
+        expenseChartCenter: document.getElementById('expenseChartCenter'),
+        expenseLegendList: document.getElementById('expenseLegendList'),
+        expenseChartEmpty: document.getElementById('expenseChartEmpty'),
+
+        byProductCount: document.getElementById('byProductCount'),
+        byProductTableBody: document.getElementById('byProductTableBody'),
+        byMarketplaceCount: document.getElementById('byMarketplaceCount'),
+        byMarketplaceTableBody: document.getElementById('byMarketplaceTableBody'),
+
+        tabSalesBtn: document.getElementById('tabSalesBtn'),
+        tabReceiptsBtn: document.getElementById('tabReceiptsBtn'),
+        tabSalesPanel: document.getElementById('tabSalesPanel'),
+        tabReceiptsPanel: document.getElementById('tabReceiptsPanel'),
+        salesTabCount: document.getElementById('salesTabCount'),
+        receiptsTabCount: document.getElementById('receiptsTabCount'),
+        salesTabTools: document.getElementById('salesTabTools'),
+        receiptsTabTools: document.getElementById('receiptsTabTools'),
+        activeBatchesSummary: document.getElementById('activeBatchesSummary'),
+        onlyActiveBatchesToggle: document.getElementById('onlyActiveBatchesToggle'),
+        salesTableBody: document.getElementById('salesTableBody'),
+        receiptsTableBody: document.getElementById('receiptsTableBody'),
+        lastUpdatedText: document.getElementById('lastUpdatedText'),
+
+        openReceiptModalBtn: document.getElementById('openReceiptModalBtn'),
+        openSaleModalBtn: document.getElementById('openSaleModalBtn'),
+        openResetModalBtn: document.getElementById('openResetModalBtn'),
+
+        receiptModal: document.getElementById('receiptModal'),
+        receiptForm: document.getElementById('receiptForm'),
+        receiptError: document.getElementById('receiptError'),
+        receiptDate: document.getElementById('receiptDate'),
+        receiptProduct: document.getElementById('receiptProduct'),
+        receiptQty: document.getElementById('receiptQty'),
+        receiptUnitCost: document.getElementById('receiptUnitCost'),
+        receiptPreviewTotal: document.getElementById('receiptPreviewTotal'),
+        receiptSubmitBtn: document.getElementById('receiptSubmitBtn'),
+
+        saleModal: document.getElementById('saleModal'),
+        saleForm: document.getElementById('saleForm'),
+        saleError: document.getElementById('saleError'),
+        saleDate: document.getElementById('saleDate'),
+        saleMarketplace: document.getElementById('saleMarketplace'),
+        saleProduct: document.getElementById('saleProduct'),
+        saleQty: document.getElementById('saleQty'),
+        saleUnitPrice: document.getElementById('saleUnitPrice'),
+        saleCommission: document.getElementById('saleCommission'),
+        saleLogistics: document.getElementById('saleLogistics'),
+        saleAds: document.getElementById('saleAds'),
+        salePreviewRevenue: document.getElementById('salePreviewRevenue'),
+        salePreviewExpenses: document.getElementById('salePreviewExpenses'),
+        salePreviewGross: document.getElementById('salePreviewGross'),
+        saleSubmitBtn: document.getElementById('saleSubmitBtn'),
+
+        resetModal: document.getElementById('resetModal'),
+        resetError: document.getElementById('resetError'),
+        confirmResetBtn: document.getElementById('confirmResetBtn'),
+
+        toastContainer: document.getElementById('toastContainer'),
+      };
+
+      // ============================================================
+      // Loading & Toast UI
+      // ============================================================
+      function setLoading(delta) {
+        state.pendingRequests = Math.max(0, state.pendingRequests + delta);
+        els.loadingBar.classList.toggle('hidden', state.pendingRequests === 0);
+      }
+
+      function showToast(message, variant = 'success') {
+        const toast = document.createElement('div');
+        const styles = {
+          success: 'bg-slate-900 text-white border-slate-800',
+          error: 'bg-rose-700 text-white border-rose-800',
+          info: 'bg-white text-slate-800 border-slate-200',
+        };
+        const iconPaths = {
+          success: '<path d="M20 6 9 17l-5-5" />',
+          error: '<circle cx="12" cy="12" r="9" /><path d="M12 8v4m0 4h.01" />',
+          info: '<circle cx="12" cy="12" r="9" /><path d="M12 16v-4m0-4h.01" />',
+        };
+        const iconColors = {
+          success: 'text-emerald-400',
+          error: 'text-rose-200',
+          info: 'text-brand-600',
+        };
+
+        toast.className = `toast-enter pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-[13px] font-medium leading-snug ${styles[variant] || styles.success}`;
+        toast.innerHTML = `
+          <svg class="w-4 h-4 shrink-0 mt-0.5 ${iconColors[variant] || iconColors.success}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            ${iconPaths[variant] || iconPaths.success}
+          </svg>
+          <span class="flex-1">${escapeHtml(message)}</span>
+        `;
+
+        els.toastContainer.appendChild(toast);
+
+        const dismiss = () => {
+          toast.style.transition = 'opacity 180ms ease, transform 180ms ease';
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(6px)';
+          setTimeout(() => toast.remove(), 200);
+        };
+
+        setTimeout(dismiss, variant === 'error' ? 4800 : 3400);
+      }
+
+      // ============================================================
+      // API Layer
+      // ============================================================
+      async function fetchProducts() {
+        const res = await fetch('/api/products', { headers: { Accept: 'application/json' } });
+        if (!res.ok) {
+          let payload = null;
+          try { payload = await res.json(); } catch (_) {}
+          throw new Error(parseApiError(payload, `Ошибка загрузки товаров (HTTP ${res.status})`));
+        }
+        const products = await res.json();
+        state.products = Array.isArray(products) ? products : [];
+        populateProductSelects();
+      }
+
+      function populateProductSelects() {
+        const currentFilterVal = state.filters.product_id || '';
+        const filterOpts = ['<option value="">Все товары</option>'].concat(
+          state.products.map((p) => {
+            const label = p.sku ? `${p.name} (${p.sku})` : p.name;
+            return `<option value="${escapeHtml(p.id)}">${escapeHtml(label)}</option>`;
+          })
+        );
+        els.filterProduct.innerHTML = filterOpts.join('');
+        els.filterProduct.value = currentFilterVal;
+
+        const prevReceiptVal = els.receiptProduct.value;
+        const prevSaleVal = els.saleProduct.value;
+
+        const modalOpts = state.products.length > 0
+          ? state.products.map((p) => {
+              const ids = [p.sku, p.ozon_id, p.wb_id].filter(Boolean);
+              const meta = p.sku ? ` · ${p.sku}` : '';
+              return `<option value="${escapeHtml(p.id)}" title="${escapeHtml(ids.join(' / '))}">${escapeHtml(p.name + meta)}</option>`;
+            }).join('')
+          : '<option value="">Нет доступных товаров</option>';
+
+        els.receiptProduct.innerHTML = modalOpts;
+        els.saleProduct.innerHTML = modalOpts;
+
+        if (prevReceiptVal && state.products.some((p) => String(p.id) === prevReceiptVal)) {
+          els.receiptProduct.value = prevReceiptVal;
+        }
+        if (prevSaleVal && state.products.some((p) => String(p.id) === prevSaleVal)) {
+          els.saleProduct.value = prevSaleVal;
+        }
+      }
+
+      function buildDashboardQuery() {
+        const params = new URLSearchParams();
+        if (state.filters.date_from) params.set('date_from', state.filters.date_from);
+        if (state.filters.date_to) params.set('date_to', state.filters.date_to);
+        if (state.filters.marketplace) params.set('marketplace', state.filters.marketplace);
+        if (state.filters.product_id) params.set('product_id', state.filters.product_id);
+        const qs = params.toString();
+        return qs ? `/api/dashboard?${qs}` : '/api/dashboard';
+      }
+
+      async function loadDashboard() {
+        const seq = ++state.fetchSeq;
+        setLoading(1);
+        updateFilterIndicators();
+
+        try {
+          const res = await fetch(buildDashboardQuery(), { headers: { Accept: 'application/json' } });
+          if (!res.ok) {
+            let payload = null;
+            try { payload = await res.json(); } catch (_) {}
+            throw new Error(parseApiError(payload, `Ошибка сервера (HTTP ${res.status})`));
+          }
+          const data = await res.json();
+          if (seq !== state.fetchSeq) return; // Ignore stale response
+
+          state.dashboard = data;
+
+          // Prune expanded sale IDs no longer in dataset
+          const validSaleIds = new Set((data.sales || []).map((s) => Number(s.id)));
+          for (const id of Array.from(state.expandedSaleIds)) {
+            if (!validSaleIds.has(id)) state.expandedSaleIds.delete(id);
+          }
+
+          els.errorBanner.classList.add('hidden');
+          renderDashboard(data);
+
+          const now = new Date();
+          els.lastUpdatedText.textContent = `Обновлено в ${now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+        } catch (err) {
+          if (seq !== state.fetchSeq) return;
+          els.errorBannerDetail.textContent = err && err.message ? err.message : 'Проверьте, что сервер бэкенда запущен.';
+          els.errorBanner.classList.remove('hidden');
+        } finally {
+          setLoading(-1);
+        }
+      }
+
+      // ============================================================
+      // Filter UI Sync
+      // ============================================================
+      function updateFilterIndicators() {
+        const activeCount = [
+          state.filters.date_from,
+          state.filters.date_to,
+          state.filters.marketplace,
+          state.filters.product_id,
+        ].filter(Boolean).length;
+
+        els.resetFiltersBtn.disabled = activeCount === 0;
+        if (activeCount > 0) {
+          els.activeFilterBadge.classList.remove('hidden');
+          els.activeFilterBadge.classList.add('inline-flex');
+          els.activeFilterCount.textContent = `Активно фильтров: ${activeCount}`;
+        } else {
+          els.activeFilterBadge.classList.add('hidden');
+          els.activeFilterBadge.classList.remove('inline-flex');
+        }
+
+        const inverted = Boolean(
+          state.filters.date_from &&
+          state.filters.date_to &&
+          state.filters.date_from > state.filters.date_to
+        );
+        els.dateRangeWarning.classList.toggle('hidden', !inverted);
+      }
+
+      function applyTestPeriodPreset() {
+        state.filters.date_from = '2025-12-01';
+        state.filters.date_to = '2025-12-07';
+        els.filterDateFrom.value = '2025-12-01';
+        els.filterDateTo.value = '2025-12-07';
+        loadDashboard();
+      }
+
+      function resetFilters() {
+        state.filters = {
+          date_from: '',
+          date_to: '',
+          marketplace: '',
+          product_id: '',
+        };
+        els.filterDateFrom.value = '';
+        els.filterDateTo.value = '';
+        els.filterMarketplace.value = '';
+        els.filterProduct.value = '';
+        loadDashboard();
+      }
+
+      // ============================================================
+      // Rendering Orchestrator
+      // ============================================================
+      function renderDashboard(data) {
+        renderKPIs(data);
+        renderProductChart(data);
+        renderExpenseChart(data);
+        renderByProductTable(data);
+        renderByMarketplaceTable(data);
+        renderSalesTable(data);
+        renderReceiptsTable(data);
+      }
+
+      // --- 1. KPIs ---
+      function renderKPIs(data) {
+        const summary = data.summary || {};
+        const breakdown = summary.expenses_breakdown || {};
+        const sales = Array.isArray(data.sales) ? data.sales : [];
+
+        const revenue = safeNum(summary.revenue, 0);
+        const cogs = safeNum(summary.cogs, 0);
+        const expenses = safeNum(summary.expenses, 0);
+        const profit = safeNum(summary.profit, 0);
+        const inventoryQty = safeNum(summary.inventory_qty, 0);
+        const inventoryValue = safeNum(summary.inventory_value, 0);
+        const hasRevenue = revenue > 0;
+        const marginPct = hasRevenue ? safeNum(summary.margin_pct, (profit / revenue) * 100) : null;
+
+        const soldQtyTotal = sales.reduce((acc, s) => acc + safeNum(s.qty, 0), 0);
+        const ordersCount = sales.length;
+        const cogsShare = hasRevenue ? (cogs / revenue) * 100 : null;
+
+        const mStyle = getMarginStyle(marginPct, profit, hasRevenue);
+
+        // Profit Card
+        els.kpiProfitCard.classList.remove('border-t-emerald-500', 'border-t-amber-500', 'border-t-rose-500', 'border-t-slate-300');
+        els.kpiProfitCard.classList.add(mStyle.topBorderClass);
+        els.kpiProfitValue.textContent = formatMoney(profit);
+        els.kpiProfitValue.className = `text-[26px] leading-tight font-semibold tracking-tight tabular-nums ${profit < 0 ? 'text-rose-700' : 'text-slate-900'}`;
+        els.kpiMarginBadge.className = `inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold tabular-nums ${mStyle.badgeClass}`;
+        if (ordersCount === 0) {
+          els.kpiMarginBadge.textContent = 'Нет продаж';
+          els.kpiProfitHint.textContent = 'В выбранном периоде продаж нет';
+        } else if (!hasRevenue) {
+          els.kpiMarginBadge.textContent = 'Без выручки';
+          els.kpiProfitHint.textContent = profit < 0
+            ? 'Продажи без выручки ниже точки безубыточности'
+            : 'Выручка по продажам равна 0 ₽';
+        } else {
+          els.kpiMarginBadge.textContent = `Маржа ${formatPct(marginPct)}`;
+          els.kpiProfitHint.textContent = profit < 0
+            ? 'Продажи ниже точки безубыточности'
+            : (marginPct > 20 ? 'Высокая рентабельность (>20%)' : 'Рабочая рентабельность (0–20%)');
+        }
+
+        // Revenue
+        els.kpiRevenueValue.textContent = formatMoney(revenue);
+        els.kpiRevenueSub.textContent = ordersCount > 0
+          ? `${formatQty(soldQtyTotal)} · ${ordersCount} ${pluralizeSale(ordersCount)}`
+          : 'Нет продаж за период';
+
+        // COGS FIFO
+        els.kpiCogsValue.textContent = formatMoney(cogs);
+        els.kpiCogsSub.textContent = cogsShare !== null
+          ? `Доля в выручке: ${formatPct(cogsShare)}`
+          : 'Доля в выручке: —';
+
+        // Expenses
+        els.kpiExpensesValue.textContent = formatMoney(expenses);
+        els.kpiExpensesSub.textContent =
+          `Ком ${formatMoneyCompact(breakdown.commission)} · Лог ${formatMoneyCompact(breakdown.logistics)} · Рекл ${formatMoneyCompact(breakdown.ads)}`;
+
+        // Inventory
+        els.kpiInventoryValue.textContent = formatMoney(inventoryValue);
+        els.kpiInventorySub.textContent = inventoryQty > 0
+          ? `${formatQty(inventoryQty)} на складе`
+          : 'Склад пуст (0 шт)';
+        els.kpiInventoryMpNote.classList.toggle('hidden', !state.filters.marketplace);
+      }
+
+      function pluralizeSale(count) {
+        const mod10 = count % 10;
+        const mod100 = count % 100;
+        if (mod10 === 1 && mod100 !== 11) return 'продажа';
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'продажи';
+        return 'продаж';
+      }
+
+      // --- 2. Chart: By Product (Bar) ---
+      function renderProductChart(data) {
+        if (state.charts.products) {
+          state.charts.products.destroy();
+          state.charts.products = null;
+        }
+
+        const rows = Array.isArray(data.by_product) ? data.by_product : [];
+        const hasActivity = rows.some((r) =>
+          safeNum(r.revenue) !== 0 ||
+          safeNum(r.cogs) !== 0 ||
+          safeNum(r.expenses) !== 0 ||
+          safeNum(r.profit) !== 0
+        );
+
+        if (!hasActivity || typeof Chart === 'undefined') {
+          els.productChartWrap.classList.add('hidden');
+          els.productChartLegend.classList.add('hidden');
+          els.productChartEmpty.classList.remove('hidden');
+          els.productChartEmpty.classList.add('flex');
+          if (typeof Chart === 'undefined' && hasActivity) {
+            els.productChartEmpty.querySelector('p').textContent = 'Не удалось загрузить библиотеку графиков';
+          } else {
+            els.productChartEmpty.querySelector('p').textContent = 'Нет данных для графика по товарам';
+          }
+          return;
+        }
+
+        els.productChartWrap.classList.remove('hidden');
+        els.productChartLegend.classList.remove('hidden');
+        els.productChartEmpty.classList.add('hidden');
+        els.productChartEmpty.classList.remove('flex');
+
+        const labels = rows.map((r) => r.product_name || r.sku || `Товар #${r.product_id}`);
+        const revenues = rows.map((r) => safeNum(r.revenue));
+        const cogs = rows.map((r) => safeNum(r.cogs));
+        const expenses = rows.map((r) => safeNum(r.expenses));
+        const profits = rows.map((r) => safeNum(r.profit));
+        const profitColors = profits.map((p) => (p < 0 ? '#E11D48' : '#059669'));
+
+        const ctx = els.productChart.getContext('2d');
+        state.charts.products = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'Выручка',
+                data: revenues,
+                backgroundColor: '#4F46E5',
+                borderRadius: 5,
+                maxBarThickness: 36,
+              },
+              {
+                label: 'Себестоимость FIFO',
+                data: cogs,
+                backgroundColor: '#64748B',
+                borderRadius: 5,
+                maxBarThickness: 36,
+              },
+              {
+                label: 'Расходы',
+                data: expenses,
+                backgroundColor: '#F59E0B',
+                borderRadius: 5,
+                maxBarThickness: 36,
+              },
+              {
+                label: 'Прибыль',
+                data: profits,
+                backgroundColor: profitColors,
+                borderRadius: 5,
+                maxBarThickness: 36,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#0F172A',
+                titleColor: '#F8FAFC',
+                bodyColor: '#E2E8F0',
+                padding: 10,
+                cornerRadius: 8,
+                callbacks: {
+                  label: (context) => `${context.dataset.label}: ${formatMoney(context.parsed.y)}`,
+                },
+              },
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                border: { color: '#E2E8F0' },
+                ticks: {
+                  color: '#475569',
+                  font: { family: 'Inter, sans-serif', size: 12, weight: '500' },
+                },
+              },
+              y: {
+                grid: { color: '#F1F5F9' },
+                border: { display: false },
+                ticks: {
+                  color: '#64748B',
+                  font: { family: 'Inter, sans-serif', size: 11 },
+                  callback: (value) => formatMoneyCompact(value),
+                },
+              },
+            },
+          },
+        });
+      }
+
+      // --- 3. Chart: Expenses Breakdown (Doughnut) ---
+      function renderExpenseChart(data) {
+        if (state.charts.expenses) {
+          state.charts.expenses.destroy();
+          state.charts.expenses = null;
+        }
+
+        const summary = data.summary || {};
+        const bd = summary.expenses_breakdown || {};
+        const commission = safeNum(bd.commission);
+        const logistics = safeNum(bd.logistics);
+        const ads = safeNum(bd.ads);
+        const total = commission + logistics + ads;
+
+        if (total <= 0 || typeof Chart === 'undefined') {
+          els.expenseChartWrap.classList.add('hidden');
+          els.expenseChartEmpty.classList.remove('hidden');
+          els.expenseChartEmpty.classList.add('flex');
+          if (typeof Chart === 'undefined' && total > 0) {
+            els.expenseChartEmpty.querySelector('p').textContent = 'Не удалось загрузить библиотеку графиков';
+          } else {
+            els.expenseChartEmpty.querySelector('p').textContent = 'Расходов за период нет';
+          }
+          return;
+        }
+
+        els.expenseChartWrap.classList.remove('hidden');
+        els.expenseChartEmpty.classList.add('hidden');
+        els.expenseChartEmpty.classList.remove('flex');
+        els.expenseChartCenter.textContent = formatMoneyCompact(total);
+
+        const items = [
+          { label: 'Комиссия', value: commission, color: '#4F46E5' },
+          { label: 'Логистика', value: logistics, color: '#0EA5E9' },
+          { label: 'Реклама', value: ads, color: '#F59E0B' },
+        ];
+
+        const ctx = els.expenseChart.getContext('2d');
+        state.charts.expenses = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: items.map((i) => i.label),
+            datasets: [
+              {
+                data: items.map((i) => i.value),
+                backgroundColor: items.map((i) => i.color),
+                borderColor: '#FFFFFF',
+                borderWidth: 2,
+                hoverOffset: 5,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '66%',
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#0F172A',
+                titleColor: '#F8FAFC',
+                bodyColor: '#E2E8F0',
+                padding: 10,
+                cornerRadius: 8,
+                callbacks: {
+                  label: (context) => {
+                    const val = safeNum(context.parsed);
+                    const share = total > 0 ? (val / total) * 100 : 0;
+                    return `${context.label}: ${formatMoney(val)} (${formatPct(share, { short: true })})`;
+                  },
+                },
+              },
+            },
+          },
+        });
+
+        // Custom crisp legend with exact amounts and % shares
+        els.expenseLegendList.innerHTML = items.map((item) => {
+          const share = total > 0 ? (item.value / total) * 100 : 0;
+          return `
+            <div class="p-2.5 rounded-lg bg-slate-50/80 border border-slate-100">
+              <div class="flex items-center justify-between gap-2 text-[13px]">
+                <span class="inline-flex items-center gap-2 font-medium text-slate-700">
+                  <span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background:${item.color}"></span>
+                  ${escapeHtml(item.label)}
+                </span>
+                <span class="font-semibold text-slate-900 tabular-nums">${formatMoney(item.value)}</span>
+              </div>
+              <div class="mt-1.5 flex items-center gap-2">
+                <div class="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                  <div class="h-full rounded-full" style="width:${Math.max(0, Math.min(100, share)).toFixed(1)}%; background:${item.color}"></div>
+                </div>
+                <span class="text-[11px] font-medium text-slate-500 tabular-nums w-11 text-right">${formatPct(share, { short: true })}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // --- 4. Table: By Product ---
+      function renderByProductTable(data) {
+        const rows = Array.isArray(data.by_product) ? data.by_product : [];
+        els.byProductCount.textContent = rows.length > 0 ? `${rows.length} поз.` : '';
+
+        if (rows.length === 0) {
+          els.byProductTableBody.innerHTML = `
+            <tr>
+              <td colspan="8" class="py-10 px-4 text-center text-sm text-slate-500">
+                По выбранным фильтрам нет данных о товарах.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        const positiveProfits = rows.filter((r) => safeNum(r.profit) > 0 && safeNum(r.sold_qty) > 0);
+        const maxProfit = positiveProfits.length > 0
+          ? Math.max(...positiveProfits.map((r) => safeNum(r.profit)))
+          : null;
+
+        els.byProductTableBody.innerHTML = rows.map((row) => {
+          const soldQty = safeNum(row.sold_qty);
+          const revenue = safeNum(row.revenue);
+          const cogs = safeNum(row.cogs);
+          const expenses = safeNum(row.expenses);
+          const profit = safeNum(row.profit);
+          const stockQty = safeNum(row.stock_qty);
+          const stockValue = safeNum(row.stock_value);
+          const hasRevenue = revenue > 0;
+          const mStyle = getMarginStyle(row.margin_pct, profit, hasRevenue);
+          const isLeader = maxProfit !== null && soldQty > 0 && Math.abs(profit - maxProfit) < 0.005;
+
+          return `
+            <tr class="${isLeader ? 'bg-emerald-50/35' : 'hover:bg-slate-50/70'} transition-colors">
+              <td class="py-2.5 px-3 xl:px-4 whitespace-nowrap">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-medium text-slate-900 whitespace-nowrap">${escapeHtml(row.product_name || '—')}</span>
+                  ${isLeader ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium whitespace-nowrap bg-emerald-50 text-emerald-700 border border-emerald-200">Лидер</span>' : ''}
+                </div>
+                <div class="text-[11px] text-slate-500 mt-0.5 whitespace-nowrap">${escapeHtml(row.sku || '')}</div>
+              </td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums text-slate-700 whitespace-nowrap">${formatQty(soldQty)}</td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums font-medium text-slate-900 whitespace-nowrap">${formatMoney(revenue)}</td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums text-slate-700 whitespace-nowrap">${formatMoney(cogs)}</td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums text-slate-700 whitespace-nowrap">${formatMoney(expenses)}</td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums font-semibold whitespace-nowrap ${profit < 0 ? 'text-rose-700' : (profit > 0 ? 'text-emerald-700' : 'text-slate-600')}">${formatMoney(profit)}</td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums whitespace-nowrap">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium whitespace-nowrap ${mStyle.badgeClass}">
+                  ${hasRevenue ? formatPct(row.margin_pct) : '—'}
+                </span>
+              </td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums whitespace-nowrap">
+                <div class="font-medium text-slate-900">${formatMoney(stockValue)}</div>
+                <div class="text-[11px] text-slate-500">${formatQty(stockQty)}</div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // --- 5. Table: By Marketplace ---
+      function renderByMarketplaceTable(data) {
+        const rows = Array.isArray(data.by_marketplace) ? data.by_marketplace : [];
+        els.byMarketplaceCount.textContent = rows.length > 0 ? `${rows.length} кан.` : '';
+
+        if (rows.length === 0) {
+          els.byMarketplaceTableBody.innerHTML = `
+            <tr>
+              <td colspan="6" class="py-10 px-4 text-center text-sm text-slate-500">
+                Нет продаж по площадкам за выбранный период.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        els.byMarketplaceTableBody.innerHTML = rows.map((row) => {
+          const revenue = safeNum(row.revenue);
+          const expenses = safeNum(row.expenses);
+          const profit = safeNum(row.profit);
+          const orders = safeNum(row.orders_count);
+          const soldQty = safeNum(row.sold_qty);
+          const cogs = safeNum(row.cogs);
+          const hasRevenue = revenue > 0;
+          const mStyle = getMarginStyle(row.margin_pct, profit, hasRevenue);
+
+          return `
+            <tr class="hover:bg-slate-50/70 transition-colors">
+              <td class="py-2.5 px-3 xl:px-4 whitespace-nowrap">
+                ${renderMarketplaceBadge(row.marketplace)}
+                <div class="text-[11px] text-slate-500 mt-1 tabular-nums whitespace-nowrap">FIFO: ${formatMoneyCompact(cogs)}</div>
+              </td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums whitespace-nowrap">
+                <div class="font-medium text-slate-900">${intFmt.format(orders)}</div>
+                <div class="text-[11px] text-slate-500">${formatQty(soldQty)}</div>
+              </td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums font-medium text-slate-900 whitespace-nowrap">${formatMoney(revenue)}</td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums text-slate-700 whitespace-nowrap">${formatMoney(expenses)}</td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums font-semibold whitespace-nowrap ${profit < 0 ? 'text-rose-700' : (profit > 0 ? 'text-emerald-700' : 'text-slate-600')}">${formatMoney(profit)}</td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums whitespace-nowrap">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium whitespace-nowrap ${mStyle.badgeClass}">
+                  ${hasRevenue ? formatPct(row.margin_pct) : '—'}
+                </span>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // --- 6. Tab 1: Sales & FIFO Drill-Down ---
+      function renderSalesTable(data) {
+        const sales = Array.isArray(data.sales) ? data.sales : [];
+        els.salesTabCount.textContent = String(sales.length);
+
+        if (sales.length === 0) {
+          els.salesTableBody.innerHTML = `
+            <tr>
+              <td colspan="11" class="py-12 px-4 text-center">
+                <p class="text-sm font-medium text-slate-700">За выбранный период продаж нет</p>
+                <p class="text-xs text-slate-500 mt-1">Сбросьте фильтры или добавьте новую продажу, чтобы увидеть расчёт себестоимости FIFO.</p>
+                <div class="mt-3 flex items-center justify-center gap-2">
+                  <button type="button" data-action="open-sale" class="focus-ring px-3 py-1.5 text-xs font-medium text-white bg-brand-600 rounded-lg hover:bg-brand-700 transition-colors cursor-pointer">
+                    + Продажа
+                  </button>
+                  <button type="button" data-action="reset-filters" class="focus-ring px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer">
+                    Сбросить фильтры
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        const chunks = [];
+        for (const sale of sales) {
+          const saleId = Number(sale.id);
+          const isExpanded = state.expandedSaleIds.has(saleId);
+          const revenue = safeNum(sale.revenue);
+          const cogs = safeNum(sale.cogs);
+          const commission = safeNum(sale.commission);
+          const logistics = safeNum(sale.logistics);
+          const ads = safeNum(sale.ads);
+          const totalExpenses = safeNum(sale.total_expenses, commission + logistics + ads);
+          const profit = safeNum(sale.profit);
+          const hasRevenue = revenue > 0;
+          const mStyle = getMarginStyle(sale.margin_pct, profit, hasRevenue);
+          const allocations = Array.isArray(sale.fifo_allocations) ? sale.fifo_allocations : [];
+
+          chunks.push(`
+            <tr
+              data-sale-row="${saleId}"
+              class="cursor-pointer transition-colors ${isExpanded ? 'bg-indigo-50/45' : 'hover:bg-slate-50/80'}"
+              aria-expanded="${isExpanded ? 'true' : 'false'}"
+            >
+              <td class="py-2.5 px-3 xl:px-4 tabular-nums text-slate-700 whitespace-nowrap">${formatDateRu(sale.date)}</td>
+              <td class="py-2.5 px-3 xl:px-4 whitespace-nowrap">${renderMarketplaceBadge(sale.marketplace)}</td>
+              <td class="py-2.5 px-3 xl:px-4 whitespace-nowrap">
+                <div class="font-medium text-slate-900 whitespace-nowrap">${escapeHtml(sale.product_name || '—')}</div>
+              </td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums text-slate-700 whitespace-nowrap">${formatQty(sale.qty)}</td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums text-slate-600 whitespace-nowrap">${formatMoney(sale.unit_price)}</td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums font-medium text-slate-900 whitespace-nowrap">${formatMoney(revenue)}</td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums text-slate-700 whitespace-nowrap">${formatMoney(cogs)}</td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums text-slate-700 whitespace-nowrap">${formatMoney(totalExpenses)}</td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums font-semibold whitespace-nowrap ${profit < 0 ? 'text-rose-700' : (profit > 0 ? 'text-emerald-700' : 'text-slate-600')}">${formatMoney(profit)}</td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums whitespace-nowrap">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium whitespace-nowrap ${mStyle.badgeClass}">
+                  ${hasRevenue ? formatPct(sale.margin_pct) : '—'}
+                </span>
+              </td>
+              <td class="py-2.5 px-3 xl:px-4 text-right whitespace-nowrap">
+                <button
+                  type="button"
+                  data-toggle-sale="${saleId}"
+                  aria-expanded="${isExpanded ? 'true' : 'false'}"
+                  class="focus-ring inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
+                    isExpanded
+                      ? 'bg-brand-600 text-white border-brand-600 hover:bg-brand-700'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-brand-300 hover:text-brand-700 hover:bg-brand-50/50'
+                  }"
+                >
+                  <span>Детализация</span>
+                  <svg class="w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+              </td>
+            </tr>
+          `);
+
+          if (isExpanded) {
+            const allocRowsHtml = allocations.length > 0
+              ? allocations.map((al) => `
+                  <tr class="hover:bg-slate-50/60">
+                    <td class="py-2 px-3 font-medium text-slate-800 tabular-nums whitespace-nowrap">Партия №${escapeHtml(al.receipt_id)}</td>
+                    <td class="py-2 px-3 text-slate-600 tabular-nums whitespace-nowrap">${formatDateRu(al.receipt_date)}</td>
+                    <td class="py-2 px-3 text-right text-slate-800 tabular-nums whitespace-nowrap">${formatQty(al.qty)}</td>
+                    <td class="py-2 px-3 text-right text-slate-600 tabular-nums whitespace-nowrap">${formatMoney(al.unit_cost)}</td>
+                    <td class="py-2 px-3 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">${formatMoney(al.total_cost)}</td>
+                  </tr>
+                `).join('')
+              : `<tr><td colspan="5" class="py-4 px-3 text-center text-xs text-slate-500">Нет данных о списанных партиях FIFO.</td></tr>`;
+
+            chunks.push(`
+              <tr class="bg-slate-50/90">
+                <td colspan="11" class="px-4 sm:px-6 py-4 border-t border-indigo-100">
+                  <div class="space-y-3.5">
+                    <!-- Equation strip -->
+                    <div class="rounded-lg bg-white border border-slate-200 px-4 py-3">
+                      <div class="text-[11px] font-medium text-slate-500 mb-2">
+                        Формула расчёта прибыли по продаже №${saleId} (${formatDateRu(sale.date)} · ${escapeHtml(sale.product_name)})
+                      </div>
+                      <div class="flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px] tabular-nums">
+                        <span class="inline-flex flex-col px-2.5 py-1.5 rounded-md bg-brand-50 border border-brand-100">
+                          <span class="text-[10px] text-brand-700/80">Выручка</span>
+                          <span class="font-semibold text-brand-700">${formatMoney(revenue)}</span>
+                        </span>
+                        <span class="text-slate-400 font-semibold text-base" aria-hidden="true">−</span>
+                        <span class="inline-flex flex-col px-2.5 py-1.5 rounded-md bg-slate-100 border border-slate-200">
+                          <span class="text-[10px] text-slate-500">FIFO</span>
+                          <span class="font-semibold text-slate-800">${formatMoney(cogs)}</span>
+                        </span>
+                        <span class="text-slate-400 font-semibold text-base" aria-hidden="true">−</span>
+                        <span class="inline-flex flex-col px-2.5 py-1.5 rounded-md bg-amber-50/70 border border-amber-200/80">
+                          <span class="text-[10px] text-amber-800/80">Комиссия</span>
+                          <span class="font-semibold text-amber-900">${formatMoney(commission)}</span>
+                        </span>
+                        <span class="text-slate-400 font-semibold text-base" aria-hidden="true">−</span>
+                        <span class="inline-flex flex-col px-2.5 py-1.5 rounded-md bg-sky-50 border border-sky-200/80">
+                          <span class="text-[10px] text-sky-800/80">Логистика</span>
+                          <span class="font-semibold text-sky-900">${formatMoney(logistics)}</span>
+                        </span>
+                        <span class="text-slate-400 font-semibold text-base" aria-hidden="true">−</span>
+                        <span class="inline-flex flex-col px-2.5 py-1.5 rounded-md bg-orange-50 border border-orange-200/80">
+                          <span class="text-[10px] text-orange-800/80">Реклама</span>
+                          <span class="font-semibold text-orange-900">${formatMoney(ads)}</span>
+                        </span>
+                        <span class="text-slate-500 font-semibold text-base" aria-hidden="true">=</span>
+                        <span class="inline-flex flex-col px-3 py-1.5 rounded-md border ${profit < 0 ? 'bg-rose-50 border-rose-200' : 'bg-emerald-50 border-emerald-200'}">
+                          <span class="text-[10px] ${profit < 0 ? 'text-rose-700' : 'text-emerald-700'}">Прибыль (${hasRevenue ? formatPct(sale.margin_pct) : '—'})</span>
+                          <span class="font-semibold ${profit < 0 ? 'text-rose-800' : 'text-emerald-800'}">${formatMoney(profit)}</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <!-- FIFO Allocations mini-ledger -->
+                    <div class="rounded-lg bg-white border border-slate-200 overflow-hidden">
+                      <div class="px-3.5 py-2 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between text-xs">
+                        <span class="font-medium text-slate-700">Списанные партии по методу FIFO</span>
+                        <span class="text-slate-500 tabular-nums">Списано партий: ${allocations.length}</span>
+                      </div>
+                      <div class="overflow-x-auto">
+                        <table class="w-full text-xs border-collapse min-w-[480px]">
+                          <thead>
+                            <tr class="border-b border-slate-100 text-slate-500 text-left">
+                              <th class="py-2 px-3 font-medium">Партия №</th>
+                              <th class="py-2 px-3 font-medium">Дата поступления</th>
+                              <th class="py-2 px-3 font-medium text-right">Списано шт</th>
+                              <th class="py-2 px-3 font-medium text-right">Цена закупки</th>
+                              <th class="py-2 px-3 font-medium text-right">Сумма себестоимости</th>
+                            </tr>
+                          </thead>
+                          <tbody class="divide-y divide-slate-100">
+                            ${allocRowsHtml}
+                          </tbody>
+                          <tfoot>
+                            <tr class="bg-slate-50/70 border-t border-slate-200 font-semibold text-slate-900">
+                              <td colspan="2" class="py-2 px-3">Итого себестоимость (FIFO)</td>
+                              <td class="py-2 px-3 text-right tabular-nums">${formatQty(allocations.reduce((s, a) => s + safeNum(a.qty), 0))}</td>
+                              <td class="py-2 px-3"></td>
+                              <td class="py-2 px-3 text-right tabular-nums">${formatMoney(cogs)}</td>
+                            </tr>
+                          </tfoot>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            `);
+          }
+        }
+
+        els.salesTableBody.innerHTML = chunks.join('');
+      }
+
+      // --- 7. Tab 2: Receipts & Inventory Batches ---
+      function renderReceiptsTable(data) {
+        const receipts = Array.isArray(data.receipts) ? data.receipts : [];
+        const batches = Array.isArray(data.inventory_batches) ? data.inventory_batches : [];
+        const batchById = new Map(batches.map((b) => [Number(b.receipt_id), b]));
+
+        els.receiptsTabCount.textContent = String(receipts.length);
+
+        const activeTotalQty = batches.reduce((acc, b) => acc + safeNum(b.remaining_qty), 0);
+        const activeTotalVal = batches.reduce((acc, b) => acc + safeNum(b.remaining_value), 0);
+        els.activeBatchesSummary.textContent = batches.length > 0
+          ? `Активных партий: ${batches.length} (${formatQty(activeTotalQty)} · ${formatMoneyCompact(activeTotalVal)})`
+          : 'Нет партий с остатком';
+
+        const visibleReceipts = state.onlyActiveBatches
+          ? receipts.filter((r) => safeNum(r.remaining_qty) > 0)
+          : receipts;
+
+        if (visibleReceipts.length === 0) {
+          const msg = state.onlyActiveBatches
+            ? 'Нет партий с остатком по выбранным фильтрам.'
+            : 'Поступлений по выбранным фильтрам нет.';
+          els.receiptsTableBody.innerHTML = `
+            <tr>
+              <td colspan="8" class="py-12 px-4 text-center">
+                <p class="text-sm font-medium text-slate-700">${msg}</p>
+                <div class="mt-3 flex items-center justify-center gap-2">
+                  <button type="button" data-action="open-receipt" class="focus-ring px-3 py-1.5 text-xs font-medium text-white bg-brand-600 rounded-lg hover:bg-brand-700 transition-colors cursor-pointer">
+                    + Поступление
+                  </button>
+                  ${state.onlyActiveBatches ? '<button type="button" data-action="show-all-receipts" class="focus-ring px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer">Показать все</button>' : ''}
+                </div>
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        els.receiptsTableBody.innerHTML = visibleReceipts.map((r) => {
+          const qty = safeNum(r.qty);
+          const remQty = safeNum(r.remaining_qty);
+          const unitCost = safeNum(r.unit_cost);
+          const totalCost = safeNum(r.total_cost, qty * unitCost);
+          const activeBatch = batchById.get(Number(r.id));
+          const remValue = activeBatch
+            ? safeNum(activeBatch.remaining_value)
+            : remQty * unitCost;
+          const pct = qty > 0 ? Math.max(0, Math.min(100, (remQty / qty) * 100)) : 0;
+
+          const barColor = remQty === 0
+            ? 'bg-slate-300'
+            : (pct > 50 ? 'bg-emerald-500' : 'bg-amber-500');
+
+          return `
+            <tr class="${remQty === 0 ? 'bg-slate-50/40 text-slate-500' : 'hover:bg-slate-50/70'} transition-colors">
+              <td class="py-2.5 px-3 xl:px-4 tabular-nums font-medium whitespace-nowrap ${remQty === 0 ? 'text-slate-500' : 'text-slate-800'}">№${escapeHtml(r.id)}</td>
+              <td class="py-2.5 px-3 xl:px-4 tabular-nums whitespace-nowrap">${formatDateRu(r.date)}</td>
+              <td class="py-2.5 px-3 xl:px-4 font-medium whitespace-nowrap ${remQty === 0 ? 'text-slate-600' : 'text-slate-900'}">${escapeHtml(r.product_name || '—')}</td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums whitespace-nowrap">${formatQty(qty)}</td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums whitespace-nowrap">${formatMoney(unitCost)}</td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums font-medium whitespace-nowrap ${remQty === 0 ? 'text-slate-600' : 'text-slate-900'}">${formatMoney(totalCost)}</td>
+              <td class="py-2.5 px-3 xl:px-4">
+                <div class="flex items-center gap-2.5">
+                  <div class="flex-1 h-2 bg-slate-200/80 rounded-full overflow-hidden">
+                    <div class="h-full rounded-full ${barColor} transition-all" style="width: ${pct.toFixed(1)}%"></div>
+                  </div>
+                  <span class="text-xs font-medium tabular-nums w-20 text-right whitespace-nowrap ${remQty === 0 ? 'text-slate-400' : 'text-slate-800'}">
+                    ${remQty} / ${qty} шт
+                  </span>
+                </div>
+                <div class="text-[11px] text-slate-500 mt-0.5 whitespace-nowrap">
+                  ${remQty === 0 ? 'Полностью списана по FIFO' : `Осталось ${formatPct(pct, { short: true })} от партии`}
+                </div>
+              </td>
+              <td class="py-2.5 px-3 xl:px-4 text-right tabular-nums font-semibold whitespace-nowrap ${remQty === 0 ? 'text-slate-400' : 'text-slate-900'}">
+                ${formatMoney(remValue)}
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // ============================================================
+      // Tabs
+      // ============================================================
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        const isSales = tabName === 'sales';
+
+        els.tabSalesBtn.setAttribute('aria-selected', String(isSales));
+        els.tabReceiptsBtn.setAttribute('aria-selected', String(!isSales));
+
+        els.tabSalesBtn.className = `focus-ring relative px-3.5 py-2.5 text-[13px] sm:text-sm font-medium whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
+          isSales ? 'text-brand-700 border-brand-600' : 'text-slate-600 border-transparent hover:text-slate-900'
+        }`;
+        els.tabReceiptsBtn.className = `focus-ring relative px-3.5 py-2.5 text-[13px] sm:text-sm font-medium whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
+          !isSales ? 'text-brand-700 border-brand-600' : 'text-slate-600 border-transparent hover:text-slate-900'
+        }`;
+
+        els.salesTabCount.className = `ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium tabular-nums ${
+          isSales ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-600'
+        }`;
+        els.receiptsTabCount.className = `ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium tabular-nums ${
+          !isSales ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-600'
+        }`;
+
+        els.tabSalesPanel.classList.toggle('hidden', !isSales);
+        els.tabReceiptsPanel.classList.toggle('hidden', isSales);
+        els.salesTabTools.classList.toggle('hidden', !isSales);
+        els.receiptsTabTools.classList.toggle('hidden', isSales);
+      }
+
+      // ============================================================
+      // Modals
+      // ============================================================
+      function openModal(modalId) {
+        const modal = document.getElementById(modalId);
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        document.body.classList.add('overflow-hidden');
+
+        // Focus first interactive field
+        const firstInput = modal.querySelector('input:not([type="hidden"]), select');
+        if (firstInput) setTimeout(() => firstInput.focus(), 30);
+      }
+
+      function closeModal(modalId) {
+        const modal = document.getElementById(modalId);
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        const anyOpen = [els.receiptModal, els.saleModal, els.resetModal].some((m) => !m.classList.contains('hidden'));
+        if (!anyOpen) document.body.classList.remove('overflow-hidden');
+      }
+
+      function setFormAlert(el, message) {
+        if (!message) {
+          el.textContent = '';
+          el.classList.add('hidden');
+          return;
+        }
+        el.textContent = message;
+        el.classList.remove('hidden');
+      }
+
+      function isDateOutsideFilter(isoDate) {
+        const from = state.filters.date_from;
+        const to = state.filters.date_to;
+        if (from && isoDate < from) return true;
+        if (to && isoDate > to) return true;
+        return false;
+      }
+
+      function updateReceiptPreview() {
+        const qty = safeNum(els.receiptQty.value, 0);
+        const unitCost = safeNum(els.receiptUnitCost.value, 0);
+        const total = qty > 0 && unitCost >= 0 ? qty * unitCost : 0;
+        els.receiptPreviewTotal.textContent = formatMoney(total);
+      }
+
+      function updateSalePreview() {
+        const qty = safeNum(els.saleQty.value, 0);
+        const unitPrice = safeNum(els.saleUnitPrice.value, 0);
+        const commission = Math.max(0, safeNum(els.saleCommission.value, 0));
+        const logistics = Math.max(0, safeNum(els.saleLogistics.value, 0));
+        const ads = Math.max(0, safeNum(els.saleAds.value, 0));
+
+        const revenue = qty > 0 && unitPrice >= 0 ? qty * unitPrice : 0;
+        const expenses = commission + logistics + ads;
+        const gross = revenue - expenses;
+
+        els.salePreviewRevenue.textContent = formatMoney(revenue);
+        els.salePreviewExpenses.textContent = formatMoney(expenses);
+        els.salePreviewGross.textContent = formatMoney(gross);
+        els.salePreviewGross.className = `font-semibold tabular-nums mt-0.5 ${gross < 0 ? 'text-rose-700' : 'text-slate-900'}`;
+      }
+
+      async function handleReceiptSubmit(e) {
+        e.preventDefault();
+        setFormAlert(els.receiptError, '');
+
+        const date = els.receiptDate.value.trim();
+        const productId = parseInt(els.receiptProduct.value, 10);
+        const qty = Number(els.receiptQty.value);
+        const unitCostRaw = els.receiptUnitCost.value.trim();
+        const unitCost = unitCostRaw === '' ? NaN : Number(unitCostRaw);
+
+        if (!date) return setFormAlert(els.receiptError, 'Укажите дату поступления.');
+        if (!Number.isInteger(productId) || productId <= 0) return setFormAlert(els.receiptError, 'Выберите товар.');
+        if (!Number.isInteger(qty) || qty <= 0) return setFormAlert(els.receiptError, 'Количество должно быть целым числом больше 0.');
+        if (!Number.isFinite(unitCost) || unitCost < 0) return setFormAlert(els.receiptError, 'Цена закупки не может быть отрицательной.');
+
+        els.receiptSubmitBtn.disabled = true;
+        els.receiptSubmitBtn.textContent = 'Сохранение…';
+        setLoading(1);
+
+        try {
+          const res = await fetch('/api/receipts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              date,
+              product_id: productId,
+              qty,
+              unit_cost: unitCost,
+            }),
+          });
+          let payload = null;
+          try { payload = await res.json(); } catch (_) {}
+
+          if (!res.ok) {
+            setFormAlert(els.receiptError, parseApiError(payload, `Не удалось добавить поступление (HTTP ${res.status}).`));
+            return;
+          }
+
+          closeModal('receiptModal');
+          els.receiptUnitCost.value = '';
+          els.receiptQty.value = '1';
+          updateReceiptPreview();
+          await loadDashboard();
+          if (isDateOutsideFilter(date)) {
+            showToast('Операция добавлена, но её дата вне текущего фильтра периода', 'info');
+          } else {
+            showToast('Операция добавлена, показатели пересчитаны', 'success');
+          }
+        } catch (err) {
+          setFormAlert(els.receiptError, 'Сетевая ошибка при отправке запроса. Проверьте соединение с сервером.');
+        } finally {
+          els.receiptSubmitBtn.disabled = false;
+          els.receiptSubmitBtn.textContent = 'Добавить поступление';
+          setLoading(-1);
+        }
+      }
+
+      async function handleSaleSubmit(e) {
+        e.preventDefault();
+        setFormAlert(els.saleError, '');
+
+        const date = els.saleDate.value.trim();
+        const marketplace = els.saleMarketplace.value;
+        const productId = parseInt(els.saleProduct.value, 10);
+        const qty = Number(els.saleQty.value);
+        const unitPriceRaw = els.saleUnitPrice.value.trim();
+        const unitPrice = unitPriceRaw === '' ? NaN : Number(unitPriceRaw);
+        const commission = els.saleCommission.value === '' ? 0 : Number(els.saleCommission.value);
+        const logistics = els.saleLogistics.value === '' ? 0 : Number(els.saleLogistics.value);
+        const ads = els.saleAds.value === '' ? 0 : Number(els.saleAds.value);
+
+        if (!date) return setFormAlert(els.saleError, 'Укажите дату продажи.');
+        if (marketplace !== 'Ozon' && marketplace !== 'WB') return setFormAlert(els.saleError, 'Выберите площадку.');
+        if (!Number.isInteger(productId) || productId <= 0) return setFormAlert(els.saleError, 'Выберите товар.');
+        if (!Number.isInteger(qty) || qty <= 0) return setFormAlert(els.saleError, 'Количество должно быть целым числом больше 0.');
+        if (!Number.isFinite(unitPrice) || unitPrice < 0) return setFormAlert(els.saleError, 'Цена за единицу не может быть отрицательной.');
+        if (!Number.isFinite(commission) || commission < 0 || !Number.isFinite(logistics) || logistics < 0 || !Number.isFinite(ads) || ads < 0) {
+          return setFormAlert(els.saleError, 'Расходы не могут быть отрицательными.');
+        }
+
+        els.saleSubmitBtn.disabled = true;
+        els.saleSubmitBtn.textContent = 'Сохранение…';
+        setLoading(1);
+
+        try {
+          const res = await fetch('/api/sales', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              date,
+              marketplace,
+              product_id: productId,
+              qty,
+              unit_price: unitPrice,
+              commission,
+              logistics,
+              ads,
+            }),
+          });
+          let payload = null;
+          try { payload = await res.json(); } catch (_) {}
+
+          if (!res.ok) {
+            setFormAlert(els.saleError, parseApiError(payload, `Не удалось добавить продажу (HTTP ${res.status}).`));
+            return;
+          }
+
+          closeModal('saleModal');
+          els.saleQty.value = '1';
+          els.saleUnitPrice.value = '';
+          els.saleCommission.value = '0';
+          els.saleLogistics.value = '0';
+          els.saleAds.value = '0';
+          updateSalePreview();
+          if (payload && payload.id !== undefined) {
+            state.expandedSaleIds.add(Number(payload.id));
+          }
+          await loadDashboard();
+          if (isDateOutsideFilter(date)) {
+            showToast('Операция добавлена, но её дата вне текущего фильтра периода', 'info');
+          } else {
+            showToast('Операция добавлена, показатели пересчитаны', 'success');
+          }
+        } catch (err) {
+          setFormAlert(els.saleError, 'Сетевая ошибка при отправке запроса. Проверьте соединение с сервером.');
+        } finally {
+          els.saleSubmitBtn.disabled = false;
+          els.saleSubmitBtn.textContent = 'Добавить продажу';
+          setLoading(-1);
+        }
+      }
+
+      async function handleConfirmReset() {
+        setFormAlert(els.resetError, '');
+        els.confirmResetBtn.disabled = true;
+        els.confirmResetBtn.textContent = 'Сброс…';
+        setLoading(1);
+
+        try {
+          const res = await fetch('/api/reset', {
+            method: 'POST',
+            headers: { Accept: 'application/json' },
+          });
+          let payload = null;
+          try { payload = await res.json(); } catch (_) {}
+
+          if (!res.ok) {
+            setFormAlert(els.resetError, parseApiError(payload, `Не удалось сбросить данные (HTTP ${res.status}).`));
+            return;
+          }
+
+          state.expandedSaleIds.clear();
+          closeModal('resetModal');
+          await fetchProducts();
+          await loadDashboard();
+          showToast('Данные сброшены к исходному тестовому набору', 'success');
+        } catch (err) {
+          setFormAlert(els.resetError, 'Сетевая ошибка при сбросе данных.');
+        } finally {
+          els.confirmResetBtn.disabled = false;
+          els.confirmResetBtn.textContent = 'Сбросить данные';
+          setLoading(-1);
+        }
+      }
+
+      // ============================================================
+      // Event Listeners
+      // ============================================================
+      function bindEvents() {
+        // Filters (instant reload)
+        els.filterDateFrom.addEventListener('change', (e) => {
+          state.filters.date_from = e.target.value;
+          loadDashboard();
+        });
+        els.filterDateTo.addEventListener('change', (e) => {
+          state.filters.date_to = e.target.value;
+          loadDashboard();
+        });
+        els.filterMarketplace.addEventListener('change', (e) => {
+          state.filters.marketplace = e.target.value;
+          loadDashboard();
+        });
+        els.filterProduct.addEventListener('change', (e) => {
+          state.filters.product_id = e.target.value;
+          loadDashboard();
+        });
+        els.presetDecBtn.addEventListener('click', applyTestPeriodPreset);
+        els.resetFiltersBtn.addEventListener('click', resetFilters);
+        els.retryLoadBtn.addEventListener('click', async () => {
+          if (state.products.length === 0) {
+            try { await fetchProducts(); } catch (_) {}
+          }
+          loadDashboard();
+        });
+
+        // Header modal triggers
+        els.openReceiptModalBtn.addEventListener('click', () => {
+          setFormAlert(els.receiptError, '');
+          updateReceiptPreview();
+          openModal('receiptModal');
+        });
+        els.openSaleModalBtn.addEventListener('click', () => {
+          setFormAlert(els.saleError, '');
+          updateSalePreview();
+          openModal('saleModal');
+        });
+        els.openResetModalBtn.addEventListener('click', () => {
+          setFormAlert(els.resetError, '');
+          openModal('resetModal');
+        });
+
+        // Close modal buttons & backdrops
+        document.querySelectorAll('[data-close-modal]').forEach((el) => {
+          el.addEventListener('click', () => closeModal(el.getAttribute('data-close-modal')));
+        });
+
+        // Escape key closes open modal
+        document.addEventListener('keydown', (e) => {
+          if (e.key !== 'Escape') return;
+          if (!els.resetModal.classList.contains('hidden')) closeModal('resetModal');
+          else if (!els.saleModal.classList.contains('hidden')) closeModal('saleModal');
+          else if (!els.receiptModal.classList.contains('hidden')) closeModal('receiptModal');
+        });
+
+        // Tabs
+        els.tabSalesBtn.addEventListener('click', () => switchTab('sales'));
+        els.tabReceiptsBtn.addEventListener('click', () => switchTab('receipts'));
+
+        // Active batches toggle in Tab 2
+        els.onlyActiveBatchesToggle.addEventListener('change', (e) => {
+          state.onlyActiveBatches = Boolean(e.target.checked);
+          if (state.dashboard) renderReceiptsTable(state.dashboard);
+        });
+
+        // Delegated clicks inside Sales table (row click / button click / empty-state CTAs)
+        els.salesTableBody.addEventListener('click', (e) => {
+          const actionBtn = e.target.closest('[data-action]');
+          if (actionBtn) {
+            const action = actionBtn.getAttribute('data-action');
+            if (action === 'open-sale') {
+              setFormAlert(els.saleError, '');
+              updateSalePreview();
+              openModal('saleModal');
+            } else if (action === 'reset-filters') {
+              resetFilters();
+            }
+            return;
+          }
+
+          const toggleBtn = e.target.closest('[data-toggle-sale]');
+          const saleRow = e.target.closest('[data-sale-row]');
+          const targetId = toggleBtn
+            ? Number(toggleBtn.getAttribute('data-toggle-sale'))
+            : (saleRow ? Number(saleRow.getAttribute('data-sale-row')) : null);
+
+          if (!targetId || !Number.isFinite(targetId)) return;
+
+          if (state.expandedSaleIds.has(targetId)) {
+            state.expandedSaleIds.delete(targetId);
+          } else {
+            state.expandedSaleIds.add(targetId);
+          }
+          if (state.dashboard) renderSalesTable(state.dashboard);
+        });
+
+        // Delegated clicks inside Receipts empty state
+        els.receiptsTableBody.addEventListener('click', (e) => {
+          const actionBtn = e.target.closest('[data-action]');
+          if (!actionBtn) return;
+          const action = actionBtn.getAttribute('data-action');
+          if (action === 'open-receipt') {
+            setFormAlert(els.receiptError, '');
+            updateReceiptPreview();
+            openModal('receiptModal');
+          } else if (action === 'show-all-receipts') {
+            state.onlyActiveBatches = false;
+            els.onlyActiveBatchesToggle.checked = false;
+            if (state.dashboard) renderReceiptsTable(state.dashboard);
+          }
+        });
+
+        // Form live previews & submit
+        [els.receiptQty, els.receiptUnitCost].forEach((input) =>
+          input.addEventListener('input', updateReceiptPreview)
+        );
+        [els.saleQty, els.saleUnitPrice, els.saleCommission, els.saleLogistics, els.saleAds].forEach((input) =>
+          input.addEventListener('input', updateSalePreview)
+        );
+
+        els.receiptForm.addEventListener('submit', handleReceiptSubmit);
+        els.saleForm.addEventListener('submit', handleSaleSubmit);
+        els.confirmResetBtn.addEventListener('click', handleConfirmReset);
+      }
+
+      // ============================================================
+      // Bootstrap
+      // ============================================================
+      async function init() {
+        bindEvents();
+        updateReceiptPreview();
+        updateSalePreview();
+
+        setLoading(1);
+        try {
+          await fetchProducts();
+        } catch (err) {
+          els.errorBannerDetail.textContent = err && err.message ? err.message : 'Не удалось загрузить справочник товаров.';
+          els.errorBanner.classList.remove('hidden');
+        } finally {
+          setLoading(-1);
+        }
+
+        await loadDashboard();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
